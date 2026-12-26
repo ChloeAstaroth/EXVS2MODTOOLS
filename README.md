@@ -68,4 +68,4 @@ docs/
 - `app/web/music/` 下两首背景音乐仅用于本地界面演示，版权归各自权利人所有；公开发布/再分发时请自行评估或移除该目录。
 - `app/tools/` 下的 exe 为第三方命令行工具，仅在本机由后端调用。
 
-© 2026 kjjkjjzyayufqza
+© 2026 ChloeAstaroth
