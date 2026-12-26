@@ -1,4 +1,4 @@
-/* EXVSMOD 3D preview viewer — dependency-free WebGL1 renderer (models / skinned motion / camera).
+/* EXVS2MODTOOLS 3D preview viewer — dependency-free WebGL1 renderer (models / skinned motion / camera).
  * Data packs are produced by app/preview.py (magic "XVPV"). */
 (function () {
   'use strict';

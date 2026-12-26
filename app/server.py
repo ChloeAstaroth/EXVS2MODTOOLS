@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""EXVSMOD — local web GUI backend for EXVS2 unit modding.
+"""EXVS2MODTOOLS — local web GUI backend for EXVS2 unit modding.
 
 Serves a single-page UI and exposes JSON/file endpoints used by it.
 All generated project files are written inside the selected workspace.
@@ -1588,7 +1588,7 @@ def cam_import_clip(family, mode, name, data):
     except Exception as e:
         raise RuntimeError("镜头 JSON 解析失败: %r" % (e,))
     if not isinstance(payload, dict) or not isinstance(payload.get("shots"), list):
-        raise RuntimeError("这不是 EXVSMOD 导出的镜头 JSON（缺少 shots）")
+        raise RuntimeError("这不是 EXVS2MODTOOLS 导出的镜头 JSON（缺少 shots）")
     pack = find_camera_pack()
     name = (name or "").strip()
     if mode == "new":
@@ -1778,7 +1778,7 @@ def pick_folder_dialog(title="选择工作区文件夹", initial=None):
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "EXVSMOD/1.0"
+    server_version = "EXVS2MODTOOLS/1.0"
 
     def log_message(self, fmt, *args):
         pass
@@ -2269,7 +2269,7 @@ def main():
     threading.Thread(target=watchdog, daemon=True).start()
     if "--no-browser" not in sys.argv:
         threading.Timer(0.4, lambda: open_app_window(url)).start()
-    print("EXVSMOD UI:", url, flush=True)
+    print("EXVS2MODTOOLS UI:", url, flush=True)
     try:
         srv.serve_forever()
     except KeyboardInterrupt:

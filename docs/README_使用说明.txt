@@ -1,9 +1,9 @@
 ================================================================
-        EXVSMOD  v1.0  —  EXVS2 机体 MOD 工作台（本地图形界面）
+        EXVS2MODTOOLS  v1.0  —  EXVS2 机体 MOD 工作台（本地图形界面）
 ================================================================
 
 【这是什么】
-  EXVSMOD 是一个本地运行的网页界面工具（单文件 EXVSMOD.exe，无需安装 Python），
+  EXVS2MODTOOLS 是一个本地运行的网页界面工具（单文件 EXVS2MODTOOLS.exe，无需安装 Python），
   用于查看、解包、导出、替换、导入、编辑并重新打包《机动战士高达 EXTREME VS 2》
   机体相关的资源：
 
@@ -22,7 +22,7 @@
 
 
 【怎么启动】
-  1. 双击 EXVSMOD.exe。
+  1. 双击 EXVS2MODTOOLS.exe。
   2. 程序会在后台启动本地服务，并自动弹出一个独立的应用窗口（使用系统里的
      Microsoft Edge 或 Google Chrome 的“应用模式”；两者都没有时会用默认浏览器打开）。
      首次启动需要几秒钟。
@@ -30,7 +30,7 @@
   4. 界面右下角有 GitHub 圆形图标，点击会在默认浏览器打开项目仓库：
      https://github.com/ChloeAstaroth/EXVS2MODTOOLS
      （弹出提示消息时会自动显示在该图标上方，不会挡住图标。）
-  5. EXVSMOD.exe 的程序图标与应用窗口图标均为企鹅图案（红帽、橙色喙）。
+  5. EXVS2MODTOOLS.exe 的程序图标与应用窗口图标均为企鹅图案（红帽、橙色喙）。
 
 
 【使用流程】
@@ -63,7 +63,7 @@
   2.1 背景音乐播放器（顶部「索引全部机体」右侧）：
       · 控制按钮：上一首（⏮）/ 播放·暂停（▶ / ⏸）/ 下一首（⏭）/ 音量图标（点击静音切换）/
         音量滑块；中间显示当前曲目名与播放状态（播放中 / 已暂停 · 第几首）。
-      · 内置两首曲目（已打包进 EXVSMOD.exe，不依赖下载目录里的原始 mp3）：
+      · 内置两首曲目（已打包进 EXVS2MODTOOLS.exe，不依赖下载目录里的原始 mp3）：
           1) EGOIST - Departures 〜あなたにおくるアイの歌〜 (Instrumental)
           2) 坂本龍一 - Tong Poo
         一首播完自动切到下一首，最后一首播完后回到第一首。
@@ -252,9 +252,9 @@
 
 
 【命令行参数】
-  EXVSMOD.exe                 正常启动（开窗）
-  EXVSMOD.exe --no-browser    只启动本地服务，不自动弹出应用窗口（一般无需使用）
-  EXVSMOD.exe --selftest      运行环境自检，结果写到 %APPDATA%\EXVSMOD\selftest.json 后退出
+  EXVS2MODTOOLS.exe                 正常启动（开窗）
+  EXVS2MODTOOLS.exe --no-browser    只启动本地服务，不自动弹出应用窗口（一般无需使用）
+  EXVS2MODTOOLS.exe --selftest      运行环境自检，结果写到 %APPDATA%\EXVSMOD\selftest.json 后退出
 
 
 【注意事项与已知限制】
@@ -280,7 +280,7 @@
     schema 的必要字段，不校验动作行之间的语义一致性；建议先「导出」保留一份原始 .csyspm，
     小步修改并重新打包后在游戏外确认。
   · 重新打包出的参数包 .fhm2d 只写到 EXVSMOD\out\041cpm\，不会自动覆盖原包。
-  · EXVSMOD.exe 已内置两首背景音乐 mp3（约 24 MB），因此程序体积比之前大约多 24 MB；
+  · EXVS2MODTOOLS.exe 已内置两首背景音乐 mp3（约 24 MB），因此程序体积比之前大约多 24 MB；
     音乐播放不联网、不读取你电脑上的其它文件。若浏览器禁止自动播放（常见于全新浏览器配置），
     第一次点击页面或按任意键后才会出声，这是浏览器限制，不是程序故障。
   · 预览功能需要浏览器支持 WebGL（Microsoft Edge / Google Chrome 默认支持）。

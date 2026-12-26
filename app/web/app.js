@@ -1,4 +1,4 @@
-/* EXVSMOD frontend */
+/* EXVS2MODTOOLS frontend */
 const CATS = {
   script: { label: '机体脚本', route: '040msc', accent: '#ff3b4f', imp: false },
   motion: { label: '机体动作', route: '003motion', accent: '#ff3b4f', imp: true },
@@ -1987,9 +1987,9 @@ async function boot() {
     catch (err) { window.open(ghFab.href, '_blank', 'noopener,noreferrer'); }
   };
   $('#btnQuit').onclick = async () => {
-    if (!confirm('确定退出 EXVSMOD 吗？')) return;
+    if (!confirm('确定退出 EXVS2MODTOOLS 吗？')) return;
     try { await apiPost('/api/shutdown', {}); } catch (e) {}
-    document.body.innerHTML = '<div style="padding:60px;text-align:center;color:#8b90ad;font-family:sans-serif">EXVSMOD 已退出，可以关闭此页面。</div>';
+    document.body.innerHTML = '<div style="padding:60px;text-align:center;color:#8b90ad;font-family:sans-serif">EXVS2MODTOOLS 已退出，可以关闭此页面。</div>';
   };
   $$('.tab').forEach(t => { t.onclick = () => { if (t.dataset.cat === 'camera') goCamera(); else goUnits(t.dataset.cat); }; });
   try {

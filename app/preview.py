@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""EXVSMOD preview backend.
+"""EXVS2MODTOOLS preview backend.
 
 Builds compact binary packs for the in-browser 3D viewer (WebGL):
   * model packs   : SSBH meshes (positions / normals / uv / indices / skin weights) + skeleton

@@ -1,4 +1,4 @@
-# EXVSMODTOOLS
+# EXVS2MODTOOLS
 
 EXVS2 机体 MOD 工作台 —— 本地运行的网页界面工具，用于查看、解包、导出、替换、导入、编辑并重新打包《机动战士高达 EXTREME VS 2》系列机体相关资源。
 
@@ -21,7 +21,7 @@ EXVS2 机体 MOD 工作台 —— 本地运行的网页界面工具，用于查�
 
 ### 方式一：直接运行成品
 
-下载 `release/EXVSMOD.exe`（若仓库提供），双击即可，无需安装 Python。程序在后台启动本地服务，并用系统的 Microsoft Edge 或 Google Chrome 以「应用模式」弹出独立窗口；两者都没有时回退到默认浏览器。关闭窗口约 40 秒后自动退出，也可点右上角「退出」立即结束。
+从 [Releases](https://github.com/ChloeAstaroth/EXVS2MODTOOLS/releases) 下载 `EXVS2MODTOOLS.exe`，双击即可，无需安装 Python。程序在后台启动本地服务，并用系统的 Microsoft Edge 或 Google Chrome 以「应用模式」弹出独立窗口；两者都没有时回退到默认浏览器。关闭窗口约 40 秒后自动退出，也可点右上角「退出」立即结束。
 
 ### 方式二：从源码运行
 

@@ -1,4 +1,4 @@
-/* EXVSMOD preview UI — model / motion / effect / camera previews (uses EXViewer from viewer.js) */
+/* EXVS2MODTOOLS preview UI — model / motion / effect / camera previews (uses EXViewer from viewer.js) */
 (function () {
   'use strict';
   const PV = { cur: null, raf: 0, viewers: [], cam: null };
