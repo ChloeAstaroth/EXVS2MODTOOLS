@@ -1980,6 +1980,12 @@ async function boot() {
   $('#brand').onclick = goHome;
   $('#btnIndex').onclick = openIndexModal;
   $('#btnDpl').onclick = openDplModal;
+  const ghFab = $('#ghFab');
+  if (ghFab) ghFab.onclick = async (e) => {
+    e.preventDefault();
+    try { await apiPost('/api/open_url', { url: ghFab.href }); }
+    catch (err) { window.open(ghFab.href, '_blank', 'noopener,noreferrer'); }
+  };
   $('#btnQuit').onclick = async () => {
     if (!confirm('确定退出 EXVSMOD 吗？')) return;
     try { await apiPost('/api/shutdown', {}); } catch (e) {}

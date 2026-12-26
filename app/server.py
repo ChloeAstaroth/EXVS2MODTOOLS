@@ -2046,6 +2046,13 @@ class Handler(BaseHTTPRequestHandler):
                 else:
                     subprocess.Popen(["explorer", "/select,", os.path.normpath(target)])
                 return self.send_json({"ok": True})
+            if path == "/api/open_url":
+                body = self.read_json()
+                url = body.get("url") or ""
+                if url != "https://github.com/ChloeAstaroth/EXVS2MODTOOLS":
+                    raise RuntimeError("不允许的链接: " + url)
+                webbrowser.open(url)
+                return self.send_json({"ok": True})
 
             self.require_ws()
             if path == "/api/camera/save":
@@ -2234,6 +2241,12 @@ def selftest():
         res["param_web"] = {k: (k in js) for k in ("paintParam", "paintParamFile", "paintChrSys", "openChrDocModal")}
     except Exception as e:
         res["param_web"] = "fail %r" % (e,)
+    try:
+        html_txt = open(os.path.join(WEB_DIR, "index.html"), encoding="utf-8").read()
+        res["github_fab"] = {"id": "ghFab" in html_txt,
+                             "url": "https://github.com/ChloeAstaroth/EXVS2MODTOOLS" in html_txt}
+    except Exception as e:
+        res["github_fab"] = "fail %r" % (e,)
     with open(os.path.join(CFG_DIR, "selftest.json"), "w", encoding="utf-8") as f:
         json.dump(res, f, ensure_ascii=False, indent=1)
 

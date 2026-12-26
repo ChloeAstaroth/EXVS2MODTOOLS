@@ -2,7 +2,7 @@
 
 EXVS2 机体 MOD 工作台 —— 本地运行的网页界面工具，用于查看、解包、导出、替换、导入、编辑并重新打包《机动战士高达 EXTREME VS 2》系列机体相关资源。
 
-界面标题为 `EXVS2MODTOOLS`，副标题 `ChloeAstaroth`，顶部内置背景音乐播放器。
+界面标题为 `EXVS2MODTOOLS`，副标题 `ChloeAstaroth`，顶部内置背景音乐播放器，右下角有跳转到本仓库的 GitHub 图标。
 
 ## 功能
 
