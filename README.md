@@ -1,4 +1,4 @@
-# EXVSMOD
+# EXVSMODTOOLS
 
 EXVS2 机体 MOD 工作台 —— 本地运行的网页界面工具，用于查看、解包、导出、替换、导入、编辑并重新打包《机动战士高达 EXTREME VS 2》系列机体相关资源。
 
