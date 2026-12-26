@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EXVS2MODTOOLS</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="bg-grid"></div>
+<div class="bg-glow"></div>
+
+<header class="topbar">
+  <div class="brand-wrap">
+    <div class="brand" id="brand" title="返回首页">EXVS2MODTOOLS</div>
+    <div class="brand-sub" id="brandSub">ChloeAstaroth</div>
+  </div>
+  <div class="top-mid">
+    <div class="top-mid-row">
+      <button id="btnIndex" class="index-btn"><i class="dot"></i>索引全部机体</button>
+      <div class="music-bar" id="musicBar" title="背景音乐">
+        <button class="mb-btn" id="mPrev" title="上一首" aria-label="上一首"><svg viewBox="0 0 24 24"><path d="M6 5h2.2v14H6zM20 5v14L9 12z"/></svg></button>
+        <button class="mb-btn mb-play" id="mPlay" title="播放 / 暂停" aria-label="播放 / 暂停"><svg viewBox="0 0 24 24" id="mPlayIcon"><path d="M8 5v14l11-7z"/></svg></button>
+        <button class="mb-btn" id="mNext" title="下一首" aria-label="下一首"><svg viewBox="0 0 24 24"><path d="M16 5h2.2v14H16zM4 5v14l11-7z"/></svg></button>
+        <div class="mb-info">
+          <div class="mb-title" id="mTitle">—</div>
+          <div class="mb-sub" id="mSub">ChloeAstaroth · 背景音乐</div>
+        </div>
+        <button class="mb-btn mb-vol-btn" id="mVolBtn" title="静音 / 取消静音" aria-label="静音 / 取消静音"><svg viewBox="0 0 24 24" id="mVolIcon"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16 8.5a5 5 0 010 7M18.5 6a8.5 8.5 0 010 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+        <input type="range" id="mVol" class="mb-vol" min="0" max="100" step="1" value="10" title="音量">
+      </div>
+    </div>
+  </div>
+  <div class="top-right">
+    <div class="tr-row">
+      <span id="wsChip" class="ws-chip">未选择工作区</span>
+      <button id="btnQuit" class="quit-btn" title="关闭服务并退出程序">退出</button>
+    </div>
+    <div class="tr-row">
+      <button id="btnDpl" class="dpl-btn" title="手动选择游戏 dplcache_release 目录（不会自动匹配）">dplcache 未设置</button>
+    </div>
+  </div>
+</header>
+
+<nav class="tabs" id="tabs">
+  <button class="tab tab-red" data-cat="script"><span>机体脚本</span></button>
+  <button class="tab tab-red" data-cat="motion"><span>机体动作</span></button>
+  <button class="tab tab-red" data-cat="effect"><span>特效</span></button>
+  <button class="tab tab-blue" data-cat="model"><span>机体模型</span></button>
+  <button class="tab tab-blue" data-cat="param"><span>Param</span></button>
+  <button class="tab tab-blue" data-cat="camera"><span>镜头</span></button>
+</nav>
+
+<main id="main"></main>
+
+<div id="modal-root"></div>
+<div id="toasts"></div>
+<input type="file" id="hiddenFile" hidden>
+<script src="/static/viewer.js"></script>
+<script src="/static/app.js"></script>
+<script src="/static/previewui.js"></script>
+</body>
+</html>
