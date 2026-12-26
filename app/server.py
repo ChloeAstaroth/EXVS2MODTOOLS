@@ -1888,6 +1888,8 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if path == "/" or path == "/index.html":
                 return self.serve_file(os.path.join(WEB_DIR, "index.html"))
+            if path == "/favicon.ico":
+                return self.serve_file(os.path.join(WEB_DIR, "favicon.ico"))
             if path.startswith("/static/"):
                 rel = path[len("/static/"):]
                 if ".." in rel:
@@ -2247,6 +2249,7 @@ def selftest():
                              "url": "https://github.com/ChloeAstaroth/EXVS2MODTOOLS" in html_txt}
     except Exception as e:
         res["github_fab"] = "fail %r" % (e,)
+    res["favicon"] = os.path.isfile(os.path.join(WEB_DIR, "favicon.ico"))
     with open(os.path.join(CFG_DIR, "selftest.json"), "w", encoding="utf-8") as f:
         json.dump(res, f, ensure_ascii=False, indent=1)
 

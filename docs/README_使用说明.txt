@@ -30,6 +30,7 @@
   4. 界面右下角有 GitHub 圆形图标，点击会在默认浏览器打开项目仓库：
      https://github.com/ChloeAstaroth/EXVS2MODTOOLS
      （弹出提示消息时会自动显示在该图标上方，不会挡住图标。）
+  5. EXVSMOD.exe 的程序图标与应用窗口图标均为企鹅图案（红帽、橙色喙）。
 
 
 【使用流程】
