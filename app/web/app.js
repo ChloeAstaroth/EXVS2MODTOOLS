@@ -1980,12 +1980,11 @@ async function boot() {
   $('#brand').onclick = goHome;
   $('#btnIndex').onclick = openIndexModal;
   $('#btnDpl').onclick = openDplModal;
-  const ghFab = $('#ghFab');
-  if (ghFab) ghFab.onclick = async (e) => {
+  $$('.fab-dock a').forEach(a => { a.onclick = async (e) => {
     e.preventDefault();
-    try { await apiPost('/api/open_url', { url: ghFab.href }); }
-    catch (err) { window.open(ghFab.href, '_blank', 'noopener,noreferrer'); }
-  };
+    try { await apiPost('/api/open_url', { url: a.href }); }
+    catch (err) { window.open(a.href, '_blank', 'noopener,noreferrer'); }
+  }; });
   $('#btnQuit').onclick = async () => {
     if (!confirm('确定退出 EXVS2MODTOOLS 吗？')) return;
     try { await apiPost('/api/shutdown', {}); } catch (e) {}

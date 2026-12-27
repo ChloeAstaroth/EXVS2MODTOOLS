@@ -27,9 +27,10 @@
      Microsoft Edge 或 Google Chrome 的“应用模式”；两者都没有时会用默认浏览器打开）。
      首次启动需要几秒钟。
   3. 关闭窗口后，程序会在约 40 秒后自动退出；也可以点窗口右上角的「退出」按钮立即退出。
-  4. 界面右下角有 GitHub 圆形图标，点击会在默认浏览器打开项目仓库：
-     https://github.com/ChloeAstaroth/EXVS2MODTOOLS
-     （弹出提示消息时会自动显示在该图标上方，不会挡住图标。）
+  4. 界面右下角有两个按钮：ModWiki（圆角胶囊按钮，带地球图标）与 GitHub 圆形图标。
+     · 点击 ModWiki 会在默认浏览器打开 ModWiki 网站：https://exvs2mod.online/
+     · 点击 GitHub 图标会在默认浏览器打开项目仓库：https://github.com/ChloeAstaroth/EXVS2MODTOOLS
+     （弹出提示消息时会自动显示在这两个按钮上方，不会挡住按钮。）
   5. EXVS2MODTOOLS.exe 的程序图标与应用窗口图标均为企鹅图案（红帽、橙色喙）。
 
 

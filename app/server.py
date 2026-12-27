@@ -2051,7 +2051,7 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/open_url":
                 body = self.read_json()
                 url = body.get("url") or ""
-                if url != "https://github.com/ChloeAstaroth/EXVS2MODTOOLS":
+                if url not in ("https://github.com/ChloeAstaroth/EXVS2MODTOOLS", "https://exvs2mod.online/"):
                     raise RuntimeError("不允许的链接: " + url)
                 webbrowser.open(url)
                 return self.send_json({"ok": True})
@@ -2247,6 +2247,9 @@ def selftest():
         html_txt = open(os.path.join(WEB_DIR, "index.html"), encoding="utf-8").read()
         res["github_fab"] = {"id": "ghFab" in html_txt,
                              "url": "https://github.com/ChloeAstaroth/EXVS2MODTOOLS" in html_txt}
+        res["modwiki_fab"] = {"id": "wikiFab" in html_txt,
+                              "url": "https://exvs2mod.online/" in html_txt,
+                              "dock": "fab-dock" in html_txt}
     except Exception as e:
         res["github_fab"] = "fail %r" % (e,)
     res["favicon"] = os.path.isfile(os.path.join(WEB_DIR, "favicon.ico"))
