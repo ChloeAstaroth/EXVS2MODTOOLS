@@ -20,6 +20,9 @@ import urllib.parse
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+import tempfile
+import material
+import motion_fbx
 import camera as camera_mod
 import preview as preview_mod
 
@@ -934,6 +937,21 @@ def motion_export(unit, pack, index):
     return {"ok": True, "path": rel_ws(dst), "abs": dst, "name": name}
 
 
+def motion_export_fbx(unit, pack, index):
+    _, src = find_clip(pack, load_structure(pack["structure"]), index)
+    model = ensure_local_pack("model", unit)
+    if not model:
+        raise RuntimeError("导出 FBX 需要该机体的模型包（002chara），请检查工作区索引或 dplcache")
+    data = preview_mod.build_motion_pack(model["dir"], "", src, pv_cache_dir())
+    folder = out_dir("exports", "003motion", pack["packName"])
+    dst = os.path.join(folder, os.path.splitext(os.path.basename(src))[0] + ".fbx")
+    with tempfile.TemporaryDirectory(dir=folder) as tmp:
+        staging = os.path.join(tmp, "motion.fbx")
+        stats = motion_fbx.export(data, staging)
+        os.replace(staging, dst)
+    return {"ok": True, "path": rel_ws(dst), "abs": dst, **stats}
+
+
 def backup_file(src_abs, cat, pack_name, rel_path):
     dst = os.path.join(out_dir("backup", ROUTES[cat][1], pack_name), *rel_path.split("/"))
     if not os.path.isfile(dst):
@@ -1075,6 +1093,51 @@ def asset_detail(unit, pack, cat):
     st = load_structure(pack["structure"])
     groups = classify_asset(cat, st, pack["root"], pack)
     return {"groups": groups, "structure": rel_ws(pack["structure"]), "totalFiles": len(st.get("SubFileData") or [])}
+
+
+def model_operation(pack, body):
+    _, _, src, _ = find_asset_entry(pack, int(body["index"]))
+    root = pack["dir"]
+    rel = os.path.relpath(src, root).replace(os.sep, "/")
+    if rel.startswith("../") or os.path.realpath(src) != preview_mod._safe_join(root, rel):
+        raise ValueError("文件不在当前模型包内")
+    ext = os.path.splitext(src)[1].lower()
+    action = body["format"]
+    if action == "material" and ext == ".numatb":
+        with open(src, "rb") as f:
+            old = f.read()
+        doc, new = material.inspect(old, body.get("changes"))
+        if new != old:
+            if doc["version"] != body.get("version"):
+                raise ValueError("文件已被修改，请重新打开")
+            doc, _ = material.inspect(new)
+            backup_file(src, "model", pack["packName"], rel)
+            with tempfile.TemporaryDirectory(dir=os.path.dirname(src)) as tmp:
+                staged = os.path.join(tmp, "material.numatb")
+                with open(staged, "wb") as f:
+                    f.write(new)
+                os.replace(staged, src)
+        return doc
+    if action == "fbx" and ext in (".numdlb", ".numshb", ".nusktb"):
+        folder = os.path.dirname(rel).replace(os.sep, "/")
+        data = preview_mod.build_model_pack(root, folder, pv_cache_dir(), default_dir=folder)
+        filename = next((x["numdlb"] for x in preview_mod.model_dirs(root) if x["dir"] == folder), os.path.basename(src))
+    elif action == "png" and ext == ".nutexb":
+        data = preview_mod.decode_texture_png(root, rel, pv_cache_dir())
+        filename = os.path.basename(src)
+    else:
+        raise ValueError("此文件不支持所选格式")
+    dest = out_dir("exports", "002chara", pack["packName"], os.path.normpath(os.path.dirname(rel)))
+    dst = os.path.join(dest, os.path.splitext(filename)[0]+"."+action)
+    with tempfile.TemporaryDirectory(dir=dest) as tmp:
+        staged = os.path.join(tmp, "export")
+        if action == "fbx":
+            motion_fbx.export(data, staged)
+        else:
+            with open(staged,"wb") as f:
+                f.write(data)
+        os.replace(staged, dst)
+    return {"path":rel_ws(dst), "abs":dst}
 
 
 def asset_export(unit, pack, cat, index):
@@ -2102,6 +2165,16 @@ class Handler(BaseHTTPRequestHandler):
                 if not pack:
                     raise RuntimeError("工作区里没有该机体的资源包")
                 return self.send_json({"ok": True, **pack_fhm2d(u, pack, c)})
+            if path in ("/api/material/inspect", "/api/material/save"):
+                body = self.read_json()
+                with LOCK:
+                    pack = ensure_local_pack("model", pick_unit(body["key"]))
+                    if not pack:
+                        raise ValueError("缺少模型包")
+                    if path.endswith("/inspect"):
+                        body.pop("changes", None)
+                    body["format"] = "material"
+                    return self.send_json({"ok": True, **model_operation(pack, body)})
             if path == "/api/param/save":
                 return self.send_json({"ok": True, **param_save(self.read_json())})
 
@@ -2113,6 +2186,8 @@ class Handler(BaseHTTPRequestHandler):
                 if cat == "motion":
                     if path == "/api/motion/export":
                         body = pre_body if pre_body is not None else self.read_json()
+                        if body.get("format") == "fbx":
+                            return self.send_json(motion_export_fbx(u, pack, int(body["index"])))
                         return self.send_json({"ok": True, **motion_export(u, pack, int(body.get("index")))})
                     if path == "/api/motion/replace":
                         idx = int(q.get("index", "0"))
@@ -2132,6 +2207,9 @@ class Handler(BaseHTTPRequestHandler):
                 else:
                     if path == "/api/asset/export":
                         body = pre_body if pre_body is not None else self.read_json()
+                        if cat == "model" and body.get("format") in ("fbx", "png"):
+                            with LOCK:
+                                return self.send_json({"ok": True, **model_operation(pack, body)})
                         return self.send_json({"ok": True, **asset_export(u, pack, cat, int(body.get("index")))})
                     if path == "/api/asset/replace":
                         idx = int(q.get("index", "0"))

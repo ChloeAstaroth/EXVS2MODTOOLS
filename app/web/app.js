@@ -587,7 +587,8 @@ function paintMotion(header) {
         <div class="rm">${esc(c.mtime || '-')}</div>
         <div class="ra">
           <button class="btn btn-sm btn-pv" data-act="preview" data-idx="${c.index}" title="在 3D 预览里播放这个动作">预览</button>
-          <button class="btn btn-sm" data-act="export" data-idx="${c.index}">导出</button>
+          <button class="btn btn-sm" data-act="export" data-idx="${c.index}">NUANMB</button>
+          <button class="btn btn-sm btn-blue" data-act="fbx" data-idx="${c.index}" title="导出默认主体模型、骨骼和当前动作（60 fps）">导出 FBX</button>
           <button class="btn btn-sm btn-red" data-act="replace" data-idx="${c.index}">替换</button>
         </div>
       </div>`).join('');
@@ -595,6 +596,14 @@ function paintMotion(header) {
       b.onclick = () => { const c = clips.find(x => x.index === +b.dataset.idx); PVUI.openMotion(S.unitKey, +b.dataset.idx, c ? c.name : ''); };
     });
     $$('[data-act="export"]', box).forEach(b => { b.onclick = () => doMotionExport(+b.dataset.idx); });
+    $$('[data-act="fbx"]', box).forEach(b => {
+      b.onclick = async () => {
+        b.disabled = true;
+        b.textContent = '导出中…';
+        try { await doMotionExport(+b.dataset.idx, 'fbx'); }
+        finally { b.disabled = false; b.textContent = '导出 FBX'; }
+      };
+    });
     $$('[data-act="replace"]', box).forEach(b => { b.onclick = () => pickAndUpload(`/api/motion/replace?cat=motion&key=${encodeURIComponent(S.unitKey)}&index=${b.dataset.idx}`, '.nuanmb', `已替换动作 #${b.dataset.idx}`, () => loadDetail(false)); });
   }
   function renderExportBar() {
@@ -607,12 +616,14 @@ function paintMotion(header) {
   }
   renderExportBar();
 
-  async function doMotionExport(index) {
+  async function doMotionExport(index, format = 'nuanmb') {
     try {
-      const j = await apiPost('/api/motion/export', { key: S.unitKey, index });
+      const j = await apiPost('/api/motion/export', { key: S.unitKey, index, format });
+      if (S.detail !== d || !$('#exportBar')) { toast(`已导出到 ${j.path}`, 'ok'); return; }
       d._export = { path: j.path, abs: j.abs };
       renderExportBar();
-      toast(`已导出到 ${j.path}`, 'ok', 5000);
+      const info = format === 'fbx' ? `FBX · ${j.frames} 帧 · 匹配 ${j.tracks} 条轨道 · 未匹配 ${j.unmatched} 条` : 'NUANMB';
+      toast(`${info} · 已导出到 ${j.path}`, 'ok', 5000);
     } catch (e) { showMessage('导出失败', e.message || String(e), false); }
   }
 }
@@ -664,6 +675,122 @@ function openMotionImportModal() {
 }
 
 /* ---------------- effect / model detail ---------------- */
+function modelTools(f) {
+  if (!f.exists) return '';
+  const button = (op, label, cls = '') => `<button class="btn btn-sm ${cls}" data-model="${op}" data-idx="${f.index}">${label}</button>`;
+  if (['.numdlb','.numshb','.nusktb'].includes(f.ext))
+    return button('view','预览 FBX','btn-pv') + button('fbx','导出 FBX','btn-blue');
+  if (f.ext === '.nutexb') return button('image','预览 PNG','btn-pv') + button('png','导出 PNG','btn-blue');
+  return f.ext === '.numatb' ? button('material','材质预览 / 编辑','btn-pv') : '';
+}
+
+function textureUrl(key, file) {
+  return `/api/preview/texture?cat=model&key=${encodeURIComponent(key)}&file=${encodeURIComponent(file.inner)}&v=${Date.now()}`;
+}
+
+function showPNG(key, file, save) {
+  const {modal} = openModal(`<h3>PNG 贴图预览</h3><div class="desc">${esc(file.name)}</div>
+    <div class="png-stage"><img alt="正在解码贴图…"></div>
+    <div class="modal-foot"><span class="hint" style="margin-right:auto"></span>
+    <button class="btn" data-zoom>原始大小</button><button class="btn btn-blue" data-save>导出 PNG</button>
+    <button class="btn" data-close>关闭</button></div>`, true);
+  const img = $('img', modal);
+  img.onload = () => $('.hint',modal).textContent = img.naturalWidth + ' × ' + img.naturalHeight;
+  img.onerror = () => img.alt = '解码失败，点击导出查看原因';
+  img.src = textureUrl(key,file);
+  $('[data-zoom]',modal).onclick = e => e.target.textContent = img.classList.toggle('full') ? '适应窗口' : '原始大小';
+  $('[data-save]',modal).onclick = save;
+  $('[data-close]',modal).onclick = closeModal;
+}
+
+async function editMaterial(key, file, files) {
+  const request = extra => apiPost(extra.changes ? '/api/material/save' : '/api/material/inspect', {key,index:file.index,...extra});
+  const doc = await request({});
+  const textures = files.filter(x => x.ext === '.nutexb');
+  const {modal} = openModal(`<h3>材质参数</h3><div class="desc">${esc(file.name)} · MATL 1.6</div>
+    <select data-group>${doc.groups.map((g,i)=>`<option value="${i}">${esc(g.name)} · ${esc(g.shader || '默认着色器')}</option>`).join('')}</select>
+    <div class="mat-fields"></div><div class="modal-foot">
+    <span class="hint" style="margin-right:auto"></span><button class="btn" data-reset>重置</button>
+    <button class="btn" data-close>关闭</button><button class="btn btn-blue" data-save>保存修改</button></div>`,true);
+  const changes = new Map(), group = $('[data-group]',modal), save = $('[data-save]',modal);
+  function status(){
+    save.disabled = !changes.size;
+    $('.hint',modal).textContent = changes.size ? `已修改 ${changes.size} 项 · 保存前自动备份` : '保存后需重新打包模型包';
+  }
+  function render(){
+    const box = $('.mat-fields',modal);
+    box.innerHTML = '';
+    for (const f of doc.groups[group.value]?.fields || []) {
+      const row = document.createElement('div');
+      row.className = 'mat-row';
+      row.innerHTML = `<span>${esc(f.label)} <small>#${f.id}</small></span><div></div>`;
+      box.append(row);
+      const controls = row.lastElementChild;
+      const initial = f.values || f.text;
+      const update = value => {
+        if (JSON.stringify(initial) === JSON.stringify(value)) changes.delete(f.key);
+        else changes.set(f.key,value);
+        row.classList.toggle('changed',changes.has(f.key));
+        status();
+      };
+      const current = changes.get(f.key) ?? initial;
+      row.classList.toggle('changed',changes.has(f.key));
+      if (f.kind === 11) {
+        const input = document.createElement('input'), img = document.createElement('img');
+        input.type = 'text'; input.value = current;
+        controls.append(img,input);
+        const thumbnail = () => {
+          const name = input.value.split(/[\\/]/).pop().toLowerCase().replace(/\.nutexb$/,'');
+          const match = textures.find(x => x.name.toLowerCase() === name+'.nutexb');
+          img.hidden = !match;
+          if (match) img.src = textureUrl(key,match);
+        };
+        input.onchange = thumbnail;
+        input.oninput = () => update(input.value);
+        thumbnail();
+      } else if (f.kind === 2 && f.values) {
+        const input = document.createElement('input');
+        input.type = 'checkbox'; input.checked = !!current[0];
+        input.onchange = () => update([+input.checked]);
+        controls.append(input);
+      } else if (f.values) {
+        const inputs = current.map((value,i) => {
+          const input = document.createElement('input');
+          input.type = 'text'; input.value = value ?? '';
+          input.title = (f.kind === 7 ? 'RGBA'[i] : f.kind===16 ? ['U 缩放','V 缩放','旋转','U 偏移','V 偏移'][i] : '分量 '+(i+1));
+          controls.append(input);
+          return input;
+        });
+        const swatch = document.createElement('span');
+        if (f.kind===7) controls.prepend(swatch);
+        function refresh(){
+          const values = inputs.map(x=>x.value.trim() ? Number(x.value) : NaN);
+          swatch.style.background = `rgba(${values.slice(0,3).map(x=>255*x).join(',')},${values[3]})`;
+          update(values);
+        }
+        inputs.forEach(x=>x.oninput=refresh);
+        refresh();
+      } else {
+        controls.textContent = f.raw ? '只读 · '+f.raw : '只读';
+      }
+    }
+    status();
+  }
+  group.onchange = render;
+  $('[data-reset]',modal).onclick = () => { changes.clear(); render(); };
+  $('[data-close]',modal).onclick = closeModal;
+  save.onclick = async () => {
+    save.disabled = true;
+    try {
+      await request({version:doc.version,changes:Object.fromEntries(changes)});
+      if (modal.isConnected) closeModal();
+      toast('材质已保存，请重新打包模型包','ok');
+      if (key===S.unitKey && S.cat==='model') loadDetail(false);
+    } catch(e) { toast(e.message,'err'); status(); }
+  };
+  render();
+}
+
 function paintAssets(header) {
   const d = S.detail, cat = S.cat, m = CATS[cat];
   const groups = d.groups || [];
@@ -722,7 +849,8 @@ function paintAssets(header) {
             <div class="rs">${fmtSize(f.size)}</div>
             <div class="rm">${esc(f.ext)}</div>
             <div class="ra">
-              <button class="btn btn-sm" data-act="export" data-idx="${f.index}">导出</button>
+              ${cat==='model' ? modelTools(f) : ''}
+              <button class="btn btn-sm" data-act="export" data-idx="${f.index}">${cat==='model'?'原文件':'导出'}</button>
               <button class="btn btn-sm btn-red" data-act="replace" data-idx="${f.index}">替换</button>
             </div>
           </div>`).join('')}
@@ -732,6 +860,18 @@ function paintAssets(header) {
     $('#grpCount').textContent = `${shownGroups} / ${groups.length} 组 · ${shownFiles} 个文件`;
     if (!parts.length) { box.innerHTML = `<div class="empty"><div class="big">没有匹配的条目</div>换个关键词试试。</div>`; return; }
     box.innerHTML = parts.join('');
+    if (cat==='model') box.classList.add('model-files');
+    $$('[data-model]',box).forEach(b => b.onclick = async () => {
+      const file = findAssetFile(+b.dataset.idx), op = b.dataset.model, key = S.unitKey;
+      b.disabled = true;
+      try {
+        if (op==='view') await PVUI.openModel('model',key,file.inner.split('/').slice(0,-1).join('/'));
+        else if (op==='image') showPNG(key,file,()=>doAssetExport(file.index,'png'));
+        else if (op==='material') await editMaterial(key,file,groups.flatMap(g=>g.files));
+        else await doAssetExport(file.index,op);
+      } catch(e) { showMessage('操作失败', e.message, false); }
+      finally { b.disabled=false; }
+    });
     $$('.group-head', box).forEach(h => { h.onclick = () => h.parentElement.classList.toggle('open'); });
     $$('[data-act="export"]', box).forEach(b => { b.onclick = () => doAssetExport(+b.dataset.idx); });
     $$('[data-act="replace"]', box).forEach(b => {
@@ -746,9 +886,9 @@ function paintAssets(header) {
     for (const g of groups) for (const f of g.files) if (f.index === idx) return f;
     return null;
   }
-  async function doAssetExport(index) {
+  async function doAssetExport(index,format) {
     try {
-      const j = await apiPost('/api/asset/export', { cat, key: S.unitKey, index });
+      const j = await apiPost('/api/asset/export', { cat, key: S.unitKey, index, format });
       d._export = { path: j.path, abs: j.abs };
       renderExportBarAsset();
       toast(`已导出到 ${j.path}`, 'ok', 5000);

@@ -67,7 +67,7 @@
   }
 
   // ------------------------------------------------------------------ model / motion preview
-  async function openModelLike(cat, key, mode, clip, clipName) {
+  async function openModelLike(cat, key, mode, clip, clipName, selectedDir) {
     PV.stop();
     const isMotion = mode === 'motion';
     let info;
@@ -98,7 +98,7 @@
         </div>
       </div>
       <div class="pv-bar">
-        <label>模型 <select id="pvModel">${dirs.map((d, i) => `<option value="${esc(d.dir)}">${esc(d.name)}${d.hasMesh ? '' : '（无网格）'}</option>`).join('')}</select></label>
+        <label>模型 <select id="pvModel">${dirs.map((d, i) => `<option value="${esc(d.dir)}">${esc(d.numdlb || d.name)}${d.hasMesh ? '' : '（无网格）'}</option>`).join('')}</select></label>
         <label>贴图 <select id="pvTex"><option value="__def">默认（按材质自动匹配）</option><option value="__none">无贴图（纯光照）</option>${textures.map(t => `<option value="${esc(t.file)}">${esc(baseName(t.file))}</option>`).join('')}</select></label>
         <label class="pv-chk"><input type="checkbox" id="pvSkel"> 骨骼</label>
         <label class="pv-chk"><input type="checkbox" id="pvRot"> 自动旋转</label>
@@ -119,6 +119,7 @@
 
     const overlay = $('#pvOverlay', modal);
     const selModel = $('#pvModel', modal), selTex = $('#pvTex', modal);
+    if (selectedDir !== undefined) selModel.value = selectedDir;
     let viewer;
     try { viewer = new EXViewer.Viewer($('#pvCanvas', modal)); }
     catch (e) { overlay.innerHTML = esc(e.message || String(e)); return; }
@@ -227,7 +228,7 @@
     loadModel();
   }
 
-  PV.openModel = function (cat, key) { return openModelLike(cat, key, 'model'); };
+  PV.openModel = function (cat, key, dir) { return openModelLike(cat, key, 'model', null, null, dir); };
   PV.openMotion = function (key, clip, name) { return openModelLike('model', key, 'motion', clip, name || ''); };
   PV.openEffect = function (key) { return openModelLike('effect', key, 'model'); };
 
