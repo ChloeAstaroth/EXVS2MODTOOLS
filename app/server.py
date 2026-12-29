@@ -1259,7 +1259,10 @@ def pack_fhm2d(unit, pack, cat):
     hash_name = st.get("HashName") or (pack["packName"] if str(pack["packName"]).startswith("0x") else pack["packName"])
     outd = out_dir("out", ROUTES[cat][1])
     target = os.path.join(outd, str(hash_name) + ".fhm2d")
-    rc, out, err = run_cmd([tool("fhm2d_tool.exe"), "pack", st_path, "--output", target], cwd=ws_root(), timeout=900)
+    with tempfile.TemporaryDirectory() as tmp:
+        if cat == "model":
+            st_path = model_import.stage_legacy(pack, st, tmp, sys.modules[__name__])
+        rc, out, err = run_cmd([tool("fhm2d_tool.exe"), "pack", st_path, "--output", target], cwd=ws_root(), timeout=900)
     text = (out or "") + (err or "")
     if rc != 0 or not os.path.isfile(target):
         raise RuntimeError(human_err(rc, out, err, "fhm2d_tool pack"))

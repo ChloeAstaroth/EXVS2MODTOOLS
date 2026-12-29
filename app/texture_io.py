@@ -84,6 +84,27 @@ def preserve_layout(template, encoded):
     return encoded[:size]+template[size:]
 
 
+def match_bc_layout(template, encoded):
+    """Match EXVS linear BC metadata only for complete single-layer mip chains."""
+    old,ref = header(template)
+    new,info = header(encoded)
+    if (len(template)-old != 112 or len(encoded)-new != 112 or
+            template[-4:] != b'\x02\0\0\0' or encoded[-4:] != b'\x01\0\x02\0' or
+            template[old+84:old+88] != struct.pack('<I',2) or
+            encoded[new+84:new+88] != struct.pack('<I',4) or
+            info['layers'] != 1 or info['depth'] != 1 or ref['layers'] != 1 or
+            not ref['format'].startswith('BC') or not info['format'].startswith('BC') or
+            not 1 <= info['mips'] <= 16 or new < 64):
+        return encoded
+    block = 8 if info['format'].startswith(('BC1','BC4')) else 16
+    sizes = [block*max(1,((info['width']>>i)+3)//4)*max(1,((info['height']>>i)+3)//4)
+             for i in range(info['mips'])]
+    if (sum(sizes)!=new-64 or struct.unpack_from('<I',encoded,new+100)[0]!=new-64 or
+            list(struct.unpack_from('<16I',encoded,new-64))!=sizes+[0]*(16-len(sizes))):
+        return encoded
+    return encoded[:new+84]+template[old+84:old+88]+encoded[new+88:-4]+template[-4:]
+
+
 def upload(api,pack,q,raw):
     replace = q['mode']=='replace'
     if q['mode'] not in ('add','replace'):
@@ -118,8 +139,9 @@ def upload(api,pack,q,raw):
                                       '--like',source,'--output',str(out)],timeout=240)
             if rc or not out.exists():
                 raise ValueError('PNG 编码失败 '+(err or msg)[-350:])
-            if replace:
-                out.write_bytes(preserve_layout(template.read_bytes(),out.read_bytes()))
+            reference = template.read_bytes()
+            encoded = match_bc_layout(reference,out.read_bytes())
+            out.write_bytes(preserve_layout(reference,encoded) if replace else encoded)
         else:
             pos,new = header(raw)
             if replace and new['layers']!=metadata(template).get('layers'):

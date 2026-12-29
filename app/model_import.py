@@ -11,6 +11,62 @@ from pathlib import Path
 
 import material
 import preview
+import vs_mesh
+import texture_io
+
+
+def stage_legacy(pack, st, tmp, api):
+    """Repair old FBX imports in a disposable copy, leaving the workspace intact."""
+    base = Path(pack['dir']).resolve()
+    paths = [Path(api.resolve_url(pack['root'],e['fileUrl'])).resolve()
+             for e in st['SubFileData'] if e.get('fileUrl')]
+    upgrades = []
+    for path in paths:
+        if path.suffix.lower()=='.numshb' and path.is_relative_to(base) and vs_mesh.minimal(path.read_bytes()):
+            upgrades.append(path)
+    if not upgrades:
+        return pack['structure']
+    dst = Path(tmp)/base.name
+    if base.parent != Path(pack['root']).resolve() or any(not p.is_relative_to(base) for p in paths):
+        raise ValueError('旧模型含外部引用，请重新导入后再打包')
+    for path in paths:
+        target = dst/path.relative_to(base)
+        target.parent.mkdir(parents=True,exist_ok=True)
+        shutil.copyfile(path,target)
+    textures = {p.stem.casefold():dst/p.relative_to(base) for p in paths if p.suffix.lower()=='.nutexb'}
+    backup = Path(api.ws_root())/'EXVSMOD'/'backup'/'002chara'/base.name/'model-replace'
+    for path in upgrades:
+        target = dst/path.relative_to(base)
+        candidates = [d/path.name for d in backup.iterdir() if (d/path.name).is_file()] if backup.is_dir() else []
+        template = next((p for p in sorted(candidates,key=lambda p:p.stat().st_mtime)
+                         if not vs_mesh.minimal(p.read_bytes())),None)
+        vs_mesh.upgrade(target,template)
+        for mat in target.parent.glob('*.numatb'):
+            data = mat.read_bytes()
+            fields = [f for g in material.inspect(data)[0]['groups'] for f in g['fields'] if f['kind']==11]
+            changes = {f['key']:f['text'] for f in fields if f['text'].casefold() in textures}
+            if changes:
+                mat.write_bytes(material.inspect(data,changes)[1])
+    # Early PNG imports wrote 1.2 even for a 2.0 BC texture set.
+    refs = {}
+    for tex in textures.values():
+        with tex.open('rb') as f:
+            f.seek(max(0,tex.stat().st_size-2156))
+            tail = f.read()
+        if tail[-4:]==bytes((2,0,0,0)):
+            info = texture_io.metadata(tex)
+            if info and info['layers']==1 and info['format'].startswith('BC'):
+                refs[info['format']] = tail
+    for tex in textures.values():
+        fmt = (texture_io.metadata(tex) or {}).get('format')
+        if fmt in refs:
+            raw = tex.read_bytes()
+            fixed = texture_io.match_bc_layout(refs[fmt],raw)
+            if fixed!=raw:
+                tex.write_bytes(fixed)
+    structure = Path(tmp)/Path(pack['structure']).name
+    shutil.copyfile(pack['structure'],structure)
+    return str(structure)
 
 
 def analyze(data, ext, cache, tools, run):
@@ -93,7 +149,9 @@ def convert(doc, options, template, output, name):
     if not entries:
         raise ValueError('至少保留一个网格')
     mesh.objects = objects
-    mesh.save(str(output/(name+'__maya__.numshb')))
+    path = output/(name+'__maya__.numshb')
+    mesh.save(str(path))
+    vs_mesh.upgrade(path,next(template.parent.glob('*.numshb'),None))
     mdl.model_name = name
     mdl.entries = entries
     for key in ('mesh_file_name','skeleton_file_name','animation_file_name'):
@@ -244,6 +302,16 @@ def append(pack, options, api, replace=False):
                            Name=row['Name'].replace(template.stem,name))
         # For changed texture paths, remap the corresponding material texture set.
         textures = {e['fileBaseName'].casefold():e for e in data if e.get('fileBaseName') and e['fileUrl'].lower().endswith('.nutexb')}
+        # A texture folder precedes its material. Profile order varies by unit.
+        profile_index = {}
+        folder_number = -1
+        for child in parent['children']:
+            if child['row']['type']=='Folder':
+                folder_number += 1
+            elif child['row']['type']=='Item':
+                url = records[child['row']['fileIndex']]['fileUrl'].lower()
+                if url.endswith('.numatb') and folder_number >= 0:
+                    profile_index['nust' if '__nust__' in url else 'maya'] = folder_number
         # Keep existing references for other slots and add newly used package textures.
         for prof,(before,after) in texture_refs.items():
             extra = after-before
@@ -251,7 +319,7 @@ def append(pack, options, api, replace=False):
                 continue
             if not extra.issubset(textures):
                 raise ValueError('新贴图必须来自包内已有贴图 '+', '.join(sorted(extra-set(textures))))
-            ix = 0 if prof=='maya' else 1
+            ix = profile_index[prof]
             block = [e for e in clone['children'] if e['type']=='Folder'][ix]
             pos = [i for i,row in enumerate(newrows) if row['type']=='Folder'][ix+1]
             folder = newrows[pos]
@@ -284,7 +352,7 @@ def append(pack, options, api, replace=False):
                                 raise ValueError('贴图映射必须使用包内已有的贴图')
                             updates[textures[old_key]['fileIndex']]=textures[new_key]
             if updates:
-                block = [e for e in clone['children'] if e['type']=='Folder'][0 if prof=='maya' else 1]
+                block = [e for e in clone['children'] if e['type']=='Folder'][profile_index[prof]]
                 for entry in block['children']:
                     replacement = updates.get(int(entry['name']))
                     if replacement:
@@ -293,7 +361,7 @@ def append(pack, options, api, replace=False):
                 for row in newrows[1:]:
                     if row['type']=='Folder':
                         index+=1
-                    if index==(0 if prof=='maya' else 1) and row.get('fileIndex') in updates:
+                    if index==profile_index[prof] and row.get('fileIndex') in updates:
                         replacement=updates[row['fileIndex']]
                         row.update(fileIndex=replacement['fileIndex'],originalFileIndex=replacement['fileIndex'],
                                    Name=replacement['fileBaseName'])

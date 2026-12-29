@@ -61,6 +61,8 @@ def inspect(data, changes=None):
                     text = edits.pop(key)
                     if not isinstance(text,str) or not text or '\0' in text:
                         raise ValueError('贴图引用不能为空或含空字符')
+                    if '/' not in text and chr(92) not in text:
+                        text = '../../textures/' + (text[:-7] if text.lower().endswith('.nutexb') else text)
                     encoded = text.encode('utf8')
                     if len(encoded)>1024:
                         raise ValueError('贴图引用过长')
