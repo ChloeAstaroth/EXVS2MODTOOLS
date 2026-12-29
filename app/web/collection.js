@@ -173,8 +173,25 @@ async function modelImport(key,models,current,mode){
     });
     if(!file)return;
     source=file.name;
+    let bytes;
+    try { bytes=await file.arrayBuffer(); }
+    catch { throw Error('无法读取 '+source+'，请等待文件保存完成后重新选择'); }
+    if(!bytes.byteLength)throw Error('模型文件为空，请重新选择');
+    const payload=new Blob([bytes],{type:'application/octet-stream'});
+    const route='/api/models/analyze?ext='+encodeURIComponent(source.slice(source.lastIndexOf('.')).toLowerCase());
     toast('Blender 正在分析 '+source,'info');
-    doc=await apiPost('/api/models/analyze?ext='+encodeURIComponent(source.slice(source.lastIndexOf('.')).toLowerCase()),file);
+    for(let attempt=0;attempt<2;attempt++){
+      try { doc=await apiPost(route,payload);break; }
+      catch(e){
+        if(!(e instanceof TypeError))throw e;
+        if(attempt){
+          try { await apiGet('/api/ping'); }
+          catch { throw Error('本地服务已断开，请重新打开 EXVS2MODTOOLS 后再导入'); }
+          throw Error('模型上传中断，请重新选择文件。尚未写入模型包');
+        }
+        await new Promise(resolve=>setTimeout(resolve,500));
+      }
+    }
   }
   if(key!==S.unitKey||S.cat!=='model')return;
   const replacing=mode==='replace', action=replacing?'替换此模型':'添加机体模型';

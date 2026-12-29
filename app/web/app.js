@@ -2159,7 +2159,15 @@ async function boot() {
     await refreshState();
   } catch (e) { toast('无法连接后端: ' + e.message, 'err', 8000); }
   if (S.state && S.state.indexed) goHome(); else goHome();
-  // UI heartbeat so the background process exits after the page is closed.
+  // Keep the window connected while native dialogs suspend JS timers.
+  if (window.EventSource) {
+    let channel = new EventSource('/api/window');
+    window.addEventListener('pagehide', () => channel.close());
+    window.addEventListener('pageshow', e => {
+      if (e.persisted) channel = new EventSource('/api/window');
+    });
+  }
+  // Fallback for environments without streaming.
   setInterval(() => { fetch('/api/ping', { method: 'POST' }).catch(() => {}); }, 5000);
 }
 boot();

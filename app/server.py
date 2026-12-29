@@ -65,8 +65,22 @@ ROUTE_LIST = ["040msc", "003motion", "006effect", "002chara", "041cpm"]
 CREATE_NO_WINDOW = 0x08000000 if os.name == "nt" else 0
 
 LOCK = threading.RLock()
-LAST_PING = [0.0]
-HAD_PING = [False]
+UI_LOCK = threading.Lock()
+LAST_CONTACT = None
+ACTIVE_REQUESTS = 0
+
+
+def touch_ui(delta=0):
+    global LAST_CONTACT, ACTIVE_REQUESTS
+    with UI_LOCK:
+        ACTIVE_REQUESTS += delta
+        LAST_CONTACT = time.monotonic()
+
+
+def ui_expired():
+    with UI_LOCK:
+        return (not ACTIVE_REQUESTS and LAST_CONTACT is not None
+                and time.monotonic() - LAST_CONTACT > 40)
 
 STATE = {
     "workspace": None,
@@ -2013,6 +2027,25 @@ class Handler(BaseHTTPRequestHandler):
     # --- GET
     def do_GET(self):
         path, q = self.q()
+        if path == "/api/window":
+            # Browser timers can pause while a native picker is open or the
+            # window is in the background. The socket stays open until close.
+            touch_ui(1)
+            try:
+                self.send_response(200)
+                self.send_header("Content-Type", "text/event-stream")
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                self.connection.settimeout(10)
+                while True:
+                    self.wfile.write(b": connected\n\n")
+                    self.wfile.flush()
+                    time.sleep(5)
+            except OSError:
+                pass
+            finally:
+                touch_ui(-1)
+            return
         try:
             if path == "/" or path == "/index.html":
                 return self.serve_file(os.path.join(WEB_DIR, "index.html"))
@@ -2105,8 +2138,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.require_ws()
                 return self.send_json({"ok": True, **param_inspect(q.get("key", ""), q.get("idx", ""))})
             if path == "/api/ping":
-                LAST_PING[0] = time.time()
-                HAD_PING[0] = True
+                touch_ui()
                 return self.send_json({"ok": True})
             self.send_error(404)
         except Exception as e:
@@ -2115,11 +2147,16 @@ class Handler(BaseHTTPRequestHandler):
 
     # --- POST
     def do_POST(self):
+        touch_ui(1)
+        try:
+            self.handle_post()
+        finally:
+            touch_ui(-1)
+
+    def handle_post(self):
         path, q = self.q()
         try:
             if path == "/api/ping":
-                LAST_PING[0] = time.time()
-                HAD_PING[0] = True
                 return self.send_json({"ok": True})
             if path == "/api/pick-folder":
                 body = self.read_json()
@@ -2368,7 +2405,7 @@ def open_app_window(url):
 def watchdog():
     while True:
         time.sleep(5)
-        if HAD_PING[0] and time.time() - LAST_PING[0] > 40:
+        if ui_expired():
             log("watchdog exit (no UI heartbeat)")
             os._exit(0)
 
