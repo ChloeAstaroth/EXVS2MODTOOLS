@@ -511,6 +511,8 @@
       gl.uniform1f(uloc(gl, mp, 'uAlphaTest'), this.alphaTest || 0);
       const defTex = this.meta ? (this.meta.defaultTexture || '') : '';
       for (const o of this.objects) {
+        if (o.hidden) continue;
+        gl.uniform1f(uloc(gl, mp, 'uFlat'), this.unlit || o.flat ? 1 : 0);
         const posB = o.useDyn ? o.dynPos : o.pos0;
         const nmlB = o.useDyn ? o.dynNml : o.nml0;
         gl.bindBuffer(gl.ARRAY_BUFFER, posB);
@@ -520,7 +522,7 @@
         gl.bindBuffer(gl.ARRAY_BUFFER, o.uv);
         gl.enableVertexAttribArray(mp.loc.aUv); gl.vertexAttribPointer(mp.loc.aUv, 2, gl.FLOAT, false, 0, 0);
         const tkey = this.textures[o.tex] && this.textures[o.tex].loaded ? o.tex : (defTex && this.textures[defTex] && this.textures[defTex].loaded ? defTex : '');
-        if (tkey) {
+        if (tkey && !o.plain) {
           const t = this.textures[tkey];
           gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t.tex);
           gl.uniform1i(uloc(gl, mp, 'uTex'), 0);
@@ -528,7 +530,7 @@
         } else {
           gl.uniform1f(uloc(gl, mp, 'uUseTex'), 0);
         }
-        const col = tkey ? [1, 1, 1] : o.col;
+        const col = tkey && !o.plain ? [1, 1, 1] : o.col;
         gl.uniform3f(uloc(gl, mp, 'uColor'), col[0], col[1], col[2]);
         gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, o.idx);
         gl.drawElements(gl.TRIANGLES, o.icount, o.indexType, 0);
@@ -546,7 +548,7 @@
           const sk = this.skeletonData, pts = [];
           for (let i = 0; i < sk.n; i++) {
             const p = sk.parent[i];
-            if (p < 0) continue;
+            if (p < 0 || this.meta.bones[i].hidden) continue;
             const a = sk.world[i], b = sk.world[p];
             pts.push(a[12], a[13], a[14], b[12], b[13], b[14]);
           }

@@ -339,17 +339,24 @@ function goUnits(cat) {
   main.innerHTML = `
     <style>#main { --cat-accent: ${m.accent}; }</style>
     <div class="crumb"><span>${m.label}</span><span class="sep">/</span><span class="cur">选择机体</span></div>
+    <div class="muted" style="font-size:12px;margin-bottom:10px" id="unitSource"></div>
     <div class="toolbar">
       <div class="search-wrap"><input type="text" id="uSearch" placeholder="搜索机体名、驾驶员、代码名或 ID…" autocomplete="off"></div>
       <label class="chk"><input type="checkbox" id="uOnly" ${S.unitsState.only ? 'checked' : ''}>仅显示工作区已有</label>
+      ${S.state.unitTables?.roster?'<label class="chk"><input type="checkbox" id="uListed">仅角色表机体</label>':''}
       <div class="count-line" id="uCount">加载中…</div>
     </div>
     <div id="unitGrid" class="unit-grid"></div>`;
+  const tables=S.state.unitTables||{}, source=$('#unitSource');
+  source.textContent=[tables.mapping?'Character ID Table · '+tables.mapping.count+' 条':'使用内置映射',
+    tables.roster?'Character List · '+tables.roster.count+' 台':'',...(tables.warnings||[])].filter(Boolean).join('　');
+  source.title=[tables.mapping?.source,tables.roster?.source].filter(Boolean).join('\n');
   const inp = $('#uSearch'), only = $('#uOnly');
   let timer = null;
   const run = () => loadUnitList();
   inp.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(run, 200); });
   only.addEventListener('change', run);
+  $('#uListed')?.addEventListener('change',run);
   // restore previous query from state if returning? keep fresh per tab
   loadUnitList();
 }
@@ -363,7 +370,7 @@ async function loadUnitList() {
   const reqId = ++S.unitsState.reqId;
   grid.innerHTML = `<div class="spinner-row" style="grid-column:1/-1"><span class="busy"></span>正在读取机体列表…</div>`;
   try {
-    const j = await apiGet(`/api/units?cat=${cat}&q=${encodeURIComponent(q)}&only=${only ? 1 : 0}`);
+    const j = await apiGet(`/api/units?cat=${cat}&q=${encodeURIComponent(q)}&only=${only ? 1 : 0}&listed=${$('#uListed')?.checked?1:0}`);
     if (reqId !== S.unitsState.reqId) return;
     const cnt = $('#uCount');
     if (cnt) cnt.textContent = `匹配 ${j.matched} 台 · 工作区可用 ${j.available} 台 · 库内共 ${j.db_total} 台`;
@@ -382,14 +389,13 @@ async function loadUnitList() {
           ${u.characterId ? `<span class="pill id">#${esc(u.characterId)}</span>` : ''}
           ${u.pilot ? `<span>${esc(u.pilot)}</span>` : ''}
           ${u.hash ? `<span class="pill">${esc(u.hash)}</span>` : ''}
+          ${u.mapped&&!u.listed ? '<span class="pill">ID 表</span>' : ''}
           ${u.extra ? `<span class="pill">工作区新增</span>` : ''}
         </div>
       </div>`;
     }).join('');
     $$('.unit-card', grid).forEach(el => { el.onclick = () => goUnit(cat, el.dataset.key); });
-    if (j.matched > j.shown) {
-      grid.insertAdjacentHTML('beforeend', `<div class="muted" style="grid-column:1/-1;font-size:12px;text-align:center;padding:8px">仅显示前 ${j.shown} 条，输入关键词可进一步筛选（共 ${j.matched} 条匹配）。</div>`);
-    }
+
   } catch (e) {
     grid.innerHTML = `<div class="empty" style="grid-column:1/-1">${esc(e.message || e)}</div>`;
   }
@@ -456,6 +462,7 @@ function paintDetail(initial) {
   if (cat === 'script') paintScript(header);
   else if (cat === 'motion') paintMotion(header);
   else if (cat === 'param') paintParam(header);
+  else if (cat === 'model') paintModelWorkspace(d);
   else paintAssets(header);
 }
 
@@ -707,23 +714,32 @@ async function editMaterial(key, file, files) {
   const request = extra => apiPost(extra.changes ? '/api/material/save' : '/api/material/inspect', {key,index:file.index,...extra});
   const doc = await request({});
   const textures = files.filter(x => x.ext === '.nutexb');
-  const {modal} = openModal(`<h3>材质参数</h3><div class="desc">${esc(file.name)} · MATL 1.6</div>
-    <select data-group>${doc.groups.map((g,i)=>`<option value="${i}">${esc(g.name)} · ${esc(g.shader || '默认着色器')}</option>`).join('')}</select>
-    <div class="mat-fields"></div><div class="modal-foot">
+  const peer=files.find(x=>x.inner.toLowerCase()===file.inner.toLowerCase().replace(/__(maya|nust)__/i,(_,p)=>p.toLowerCase()==='maya'?'__nust__':'__maya__') && x!==file);
+  const {modal,mask} = openModal(`<h3>材质参数 · ${file.name.includes('__nust__')?'Nust':file.name.includes('__maya__')?'Maya':'MATL'}</h3><div class="desc">${esc(file.name)} · MATL 1.6</div>
+    <div class="mat-layout"><div class="mat-list">
+    ${peer?'<button class="btn" data-peer>切换至 '+(peer.name.includes('__maya__')?'Maya':'Nust')+' 配置</button>':''}
+    ${doc.groups.map((g,i)=>`<button data-entry="${i}">${esc(g.name)}<small>${esc(g.shader||'默认着色器')}</small></button>`).join('')}</div>
+    <div><select data-group>${doc.groups.map((g,i)=>`<option value="${i}">${esc(g.name)} · ${esc(g.shader || '默认着色器')}</option>`).join('')}</select>
+    <div class="mat-fields"></div></div></div><div class="modal-foot">
+    <button class="btn" data-copy>复制 JSON</button>
     <span class="hint" style="margin-right:auto"></span><button class="btn" data-reset>重置</button>
     <button class="btn" data-close>关闭</button><button class="btn btn-blue" data-save>保存修改</button></div>`,true);
+  modal.classList.add('model-dialog');
+  mask.addEventListener('mousedown',e=>{if(e.target===mask)e.stopImmediatePropagation()},true);
   const changes = new Map(), group = $('[data-group]',modal), save = $('[data-save]',modal);
   function status(){
     save.disabled = !changes.size;
     $('.hint',modal).textContent = changes.size ? `已修改 ${changes.size} 项 · 保存前自动备份` : '保存后需重新打包模型包';
   }
   function render(){
+    $$('[data-entry]',modal).forEach(b=>b.classList.toggle('active',b.dataset.entry===group.value));
     const box = $('.mat-fields',modal);
     box.innerHTML = '';
     for (const f of doc.groups[group.value]?.fields || []) {
       const row = document.createElement('div');
       row.className = 'mat-row';
-      row.innerHTML = `<span>${esc(f.label)} <small>#${f.id}</small></span><div></div>`;
+      const name=materialParamName(f.id);
+      row.innerHTML = `<span>${esc(name||f.label)} <small>${name?esc(f.label)+' · ':''}#${f.id}</small></span><div></div>`;
       box.append(row);
       const controls = row.lastElementChild;
       const initial = f.values || f.text;
@@ -776,9 +792,17 @@ async function editMaterial(key, file, files) {
     }
     status();
   }
+  const discard=()=>!changes.size||confirm('放弃未保存的材质修改？');
+  $$('[data-entry]',modal).forEach(b=>b.onclick=()=>{group.value=b.dataset.entry;render()});
+  if(peer)$('[data-peer]',modal).onclick=()=>{if(discard())editMaterial(key,peer,files).catch(e=>toast(e.message,'err'))};
+  $('[data-copy]',modal).onclick=async()=>{
+    const groups=structuredClone(doc.groups);
+    for(const g of groups)for(const f of g.fields)if(changes.has(f.key))f[f.kind===11?'text':'values']=changes.get(f.key);
+    await navigator.clipboard.writeText(JSON.stringify(groups,null,2));toast('已复制材质 JSON','ok');
+  };
   group.onchange = render;
   $('[data-reset]',modal).onclick = () => { changes.clear(); render(); };
-  $('[data-close]',modal).onclick = closeModal;
+  $('[data-close]',modal).onclick = ()=>{if(discard())closeModal()};
   save.onclick = async () => {
     save.disabled = true;
     try {

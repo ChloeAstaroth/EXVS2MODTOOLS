@@ -499,5 +499,7 @@
     startLoop();
   };
 
+  PV.fetchPack = fetchPack;
+  PV.applyTextureChoice = applyTextureChoice;
   window.PVUI = PV;
 })();

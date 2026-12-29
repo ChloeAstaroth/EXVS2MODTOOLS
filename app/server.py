@@ -22,6 +22,10 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import tempfile
 import material
+import shell_table
+import model_import
+import texture_io
+import unit_tables
 import motion_fbx
 import camera as camera_mod
 import preview as preview_mod
@@ -174,9 +178,13 @@ def read_hash_from_structure(st_path):
 # ---------------------------------------------------------------- units db
 
 
-def load_units_db():
+def read_units_db():
     with open(os.path.join(DATA_DIR, "units.json"), "r", encoding="utf-8") as f:
-        units = json.load(f)
+        return json.load(f)
+
+
+def load_units_db():
+    units = read_units_db()
     by_key = {}
     for u in units:
         by_key[u["key"]] = u
@@ -250,8 +258,15 @@ def resolve_unit_resource(unit, cat, route_maps):
     if not rm:
         return None
     rec = None
-    if pk.get("name"):
-        rec = rm.get("name:" + pk["name"].lower())
+    if unit.get("mapped") and pk.get("hash"):
+        rec = rm.get("hash:" + pk["hash"].lower())
+    if rec is None and pk.get("name"):
+        named = rm.get("name:" + pk["name"].lower())
+        if named and unit.get("mapped") and named.get("structure"):
+            actual = read_hash_from_structure(named["structure"])
+            if actual and actual.lower()!=pk["hash"].lower():
+                named = None
+        rec = named
     if rec is None and pk.get("hash"):
         rec = rm.get("hash:" + pk["hash"].lower())
     if rec is None:
@@ -335,11 +350,13 @@ def _do_index_locked(ws):
                 for folder in ROUTE_LIST:
                     route_maps.setdefault(folder, {}).setdefault(key, rec)
 
+        units, tables = unit_tables.build(sys.modules[__name__], ws, dpl_dirs, read_units_db())
+        by_key = {u["key"]:u for u in units}
         units_found = {}
         counts = {"script": 0, "motion": 0, "effect": 0, "model": 0, "param": 0}
         known_names = {k: set() for k in ROUTE_LIST}
 
-        for u in STATE["units"]:
+        for u in units:
             res = {}
             for cat in ROUTES:
                 r = resolve_unit_resource(u, cat, route_maps)
@@ -400,7 +417,7 @@ def _do_index_locked(ws):
                 counts[cat] += 1
 
         for ekey, e in extras.items():
-            STATE["units_by_key"][ekey] = {**STATE["units_by_key"].get(ekey, {}), **e}
+            by_key[ekey] = e
 
         # persist index
         total_found = len(units_found)
@@ -430,12 +447,15 @@ def _do_index_locked(ws):
             "counts": counts,
             "foundTotal": total_found,
             "warning": warning,
+            "unitTables": tables,
             "units": units_found,
         }
         os.makedirs(os.path.join(ws, "EXVSMOD"), exist_ok=True)
         with open(os.path.join(ws, "EXVSMOD", "index.json"), "w", encoding="utf-8") as f:
             json.dump(idx, f, ensure_ascii=False, separators=(",", ":"))
         STATE["workspace"] = ws
+        STATE["units"] = units
+        STATE["units_by_key"] = by_key
         STATE["index"] = idx
         STATE["route_maps"] = route_maps
         cfg = load_config()
@@ -451,6 +471,7 @@ def state_payload():
         "workspace": STATE.get("workspace"),
         "indexed": bool(idx),
         "indexed_at": idx.get("generatedAt") if idx else None,
+        "unitTables": (idx or {}).get("unitTables",{}),
         "db_total": len(STATE["units"]),
         "found": idx.get("foundTotal", 0) if idx else 0,
         "counts": idx.get("counts") if idx else {"script": 0, "motion": 0, "effect": 0, "model": 0, "param": 0},
@@ -504,14 +525,14 @@ def pick_unit(key):
     return u
 
 
-def query_units(cat, q, only):
+def query_units(cat, q, only, listed=False):
     idx = STATE.get("index") or {"units": {}}
     found = idx.get("units", {})
     ql = (q or "").strip().lower()
     items = []
     matched = 0
     avail_total = 0
-    units = all_units()
+    units = [u for u in all_units() if not listed or u.get("listed")]
     for u in units:
         res = found.get(u["key"], {}).get(cat)
         pk = u.get("packs", {}).get(ROUTES[cat][0], {})
@@ -534,10 +555,10 @@ def query_units(cat, q, only):
             if ql not in hay:
                 continue
         matched += 1
-        items.append((0 if res else 1, u.get("characterId") or 999999999, (u.get("name") or "").lower(), u, res))
+        items.append(((0 if res else 2) + (0 if u.get("listed") else 1), u.get("characterId") or 999999999, (u.get("name") or "").lower(), u, res))
     items.sort(key=lambda x: (x[0], x[1], x[2]))
     total_after = len(items)
-    sliced = items[:200]
+    sliced = items
     out_items = []
     for _o, _cid, _nm, u, res in sliced:
         pk = u.get("packs", {}).get(ROUTES[cat][0], {})
@@ -551,6 +572,8 @@ def query_units(cat, q, only):
                 "series": u.get("series") or "",
                 "extra": bool(u.get("extra")),
                 "hash": pk.get("hash"),
+                "mapped": bool(u.get("mapped")),
+                "listed": bool(u.get("listed")),
                 "available": bool(res),
                 "kind": res.get("kind") if res else None,
             }
@@ -1089,28 +1112,67 @@ def find_asset_entry(pack, index):
     raise RuntimeError("找不到资源条目 #%s" % index)
 
 
+def model_tree(st):
+    # Retain folder order and repeated references to shared texture files.
+    def convert(n):
+        if n["row"]["type"] == "Item":
+            return n["row"]["fileIndex"]
+        return [convert(c) for c in n["children"]]
+    nodes = [convert(n) for n in parse_flat(st["SubFileStructure"])["children"]]
+    tree = nodes[0] if len(nodes)==1 and isinstance(nodes[0], list) else nodes
+    names = {e["fileIndex"]: os.path.basename(e["fileUrl"].replace(chr(92), "/"))
+             for e in st["SubFileData"] if e.get("fileUrl")}
+    folders = {}
+    for group in tree:
+        if not isinstance(group,list):
+            continue
+        for idx, folder in enumerate(group):
+            if isinstance(folder,list):
+                for item in folder:
+                    if isinstance(item,int) and names.get(item,"").lower().endswith(".numdlb"):
+                        folders[idx] = item
+        if folders:
+            break
+    return {"tree":tree, "folders":folders}
+
+
 def asset_detail(unit, pack, cat):
     st = load_structure(pack["structure"])
     groups = classify_asset(cat, st, pack["root"], pack)
-    return {"groups": groups, "structure": rel_ws(pack["structure"]), "totalFiles": len(st.get("SubFileData") or [])}
+    if cat == "model":
+        from collections import Counter
+        counts = Counter(r.get("fileIndex") for r in st["SubFileStructure"] if r["type"]=="Item")
+        for group in groups:
+            for f in group["files"]:
+                if f["ext"]==".nutexb":
+                    f["refs"]=counts[f["fileIndex"]]
+                    f["texture"]=texture_io.metadata(os.path.join(pack["dir"],f["inner"]))
+    return {"groups": groups, "structure": rel_ws(pack["structure"]), "totalFiles": len(st.get("SubFileData") or []),
+            **(model_tree(st) if cat == "model" else {})}
 
 
 def model_operation(pack, body):
-    _, _, src, _ = find_asset_entry(pack, int(body["index"]))
+    st, _, src, _ = find_asset_entry(pack, int(body["index"]))
     root = pack["dir"]
     rel = os.path.relpath(src, root).replace(os.sep, "/")
     if rel.startswith("../") or os.path.realpath(src) != preview_mod._safe_join(root, rel):
         raise ValueError("文件不在当前模型包内")
     ext = os.path.splitext(src)[1].lower()
     action = body["format"]
-    if action == "material" and ext == ".numatb":
+    is_shell = action == "shell" and (ext == ".shl" or (ext == ".bin" and os.path.basename(src).lower().startswith("shell_")))
+    if is_shell or (action == "material" and ext == ".numatb"):
         with open(src, "rb") as f:
             old = f.read()
-        doc, new = material.inspect(old, body.get("changes"))
+        if is_shell:
+            new = shell_table.build(old, body["document"], model_tree(st)["folders"]) if "document" in body else old
+            doc = shell_table.inspect(new)
+        else:
+            doc, new = material.inspect(old, body.get("changes"))
         if new != old:
-            if doc["version"] != body.get("version"):
+            if not is_shell and doc["version"] != body.get("version"):
                 raise ValueError("文件已被修改，请重新打开")
-            doc, _ = material.inspect(new)
+            if not is_shell:
+                doc, _ = material.inspect(new)
             backup_file(src, "model", pack["packName"], rel)
             with tempfile.TemporaryDirectory(dir=os.path.dirname(src)) as tmp:
                 staged = os.path.join(tmp, "material.numatb")
@@ -1968,7 +2030,7 @@ class Handler(BaseHTTPRequestHandler):
                 cat = q.get("cat", "script")
                 if cat not in ROUTES:
                     raise RuntimeError("未知分类")
-                res = query_units(cat, q.get("q", ""), q.get("only", "1") == "1")
+                res = query_units(cat, q.get("q", ""), q.get("only", "1") == "1", q.get("listed") == "1")
                 return self.send_json({"ok": True, **res})
             if path == "/api/unit":
                 self.require_ws()
@@ -1997,7 +2059,7 @@ class Handler(BaseHTTPRequestHandler):
                             payload["totalFiles"] = d["totalFiles"]
                         else:
                             d = asset_detail(u, pack, cat)
-                            payload["groups"] = d["groups"]
+                            payload.update(d)
                             payload["structure"] = d["structure"]
                             payload["totalFiles"] = d["totalFiles"]
                 return self.send_json(payload)
@@ -2165,7 +2227,39 @@ class Handler(BaseHTTPRequestHandler):
                 if not pack:
                     raise RuntimeError("工作区里没有该机体的资源包")
                 return self.send_json({"ok": True, **pack_fhm2d(u, pack, c)})
-            if path in ("/api/material/inspect", "/api/material/save"):
+            if path == "/api/models/texture":
+                self.require_ws()
+                raw = self.read_body()
+                with LOCK:
+                    pack = ensure_local_pack("model",pick_unit(key))
+                    return self.send_json(texture_io.upload(sys.modules[__name__],pack,q,raw))
+            if path == "/api/models/analyze":
+                self.require_ws()
+                return self.send_json({"ok": True, **model_import.analyze(self.read_body(), q.get("ext"),
+                    out_dir("tmp","model-import"), TOOLS_DIR, run_cmd)})
+            if path in ("/api/models/template","/api/models/add","/api/models/replace","/api/models/remove"):
+                body = self.read_json()
+                with LOCK:
+                    pack = ensure_local_pack("model", pick_unit(body["key"]))
+                    if not pack:
+                        raise ValueError("缺少模型包")
+                    if path.endswith("/remove"):
+                        return self.send_json({"ok":True, **model_import.remove(pack,int(body["model"]),sys.modules[__name__])})
+                    if path.endswith("/template"):
+                        _,_,src,_ = find_asset_entry(pack,int(body["template"]))
+                        if not src.lower().endswith(".numdlb"):
+                            raise ValueError("模板不是模型")
+                        entries=preview_mod._inspect(src,False,None)["entries"]
+                        profiles = {}
+                        base = os.path.splitext(src)[0]
+                        for profile in ("maya","nust"):
+                            path = base+"__"+profile+"__.numatb"
+                            if os.path.isfile(path):
+                                with open(path,"rb") as fh:
+                                    profiles[profile] = material.inspect(fh.read())[0]
+                        return self.send_json({"ok":True,"profiles":profiles,"entries":entries,"labels":list(dict.fromkeys([e["material_label"] for e in entries]+[g["name"] for p in profiles.values() for g in p["groups"]]))})
+                    return self.send_json({"ok":True, **model_import.append(pack,body,sys.modules[__name__],replace=path.endswith("/replace"))})
+            if path in ("/api/material/inspect", "/api/material/save", "/api/shell/inspect", "/api/shell/save"):
                 body = self.read_json()
                 with LOCK:
                     pack = ensure_local_pack("model", pick_unit(body["key"]))
@@ -2173,7 +2267,8 @@ class Handler(BaseHTTPRequestHandler):
                         raise ValueError("缺少模型包")
                     if path.endswith("/inspect"):
                         body.pop("changes", None)
-                    body["format"] = "material"
+                        body.pop("document", None)
+                    body["format"] = path.split("/")[2]
                     return self.send_json({"ok": True, **model_operation(pack, body)})
             if path == "/api/param/save":
                 return self.send_json({"ok": True, **param_save(self.read_json())})

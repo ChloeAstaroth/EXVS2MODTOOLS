@@ -22,8 +22,9 @@ import subprocess
 import time
 
 import camera as camera_mod
+import material as matl
 
-PACK_VERSION = 6
+PACK_VERSION = 7
 BIN_MAGIC = b"XVPV"
 CREATE_NO_WINDOW = 0x08000000 if os.name == "nt" else 0
 
@@ -254,7 +255,17 @@ def effect_info(pack_dir):
 
 # ------------------------------------------------------------------ texture decoding
 
+import threading
+_texture_locks = [threading.Lock() for _ in range(32)]
+
+
 def decode_texture_png(pack_dir, rel, cache_dir):
+    # A thumbnail and the model viewer may request the same cache entry together.
+    with _texture_locks[hash(os.path.normcase(_safe_join(pack_dir, rel))) % len(_texture_locks)]:
+        return _decode_texture_png(pack_dir, rel, cache_dir)
+
+
+def _decode_texture_png(pack_dir, rel, cache_dir):
     abs_path = _safe_join(pack_dir, rel)
     if not abs_path.lower().endswith(".nutexb"):
         raise RuntimeError("不是 .nutexb 贴图: %s" % rel)
@@ -340,6 +351,23 @@ def _build_model_arrays(pack_dir, model_dir, cache_dir):
     textures = textures_list(pack_dir)
     default_tex = default_texture(textures)
 
+    profiles = {}
+    tex_names = {os.path.splitext(os.path.basename(t))[0].lower(): t for t in textures}
+    for filename in files:
+        if not filename.lower().endswith('.numatb'):
+            continue
+        profile = 'nust' if '__nust__' in filename.lower() else 'maya'
+        try:
+            with open(os.path.join(folder,filename),'rb') as stream:
+                groups = matl.inspect(stream.read())[0]['groups']
+            for g in groups:
+                for field in g['fields']:
+                    if field['id'] in (30,361) and field.get('text'):
+                        base = os.path.basename(field['text'].replace(chr(92),'/')).lower()
+                        if base.removesuffix('.nutexb') in tex_names:
+                            profiles.setdefault(g['name'],{})[profile] = tex_names[base.removesuffix('.nutexb')]
+        except (ValueError, OSError, struct.error):
+            continue
     label_map = {}
     for e in dlb.get("entries") or []:
         label_map[(e.get("mesh_object_name"), e.get("mesh_object_subindex", 0))] = e.get("material_label") or ""
@@ -445,6 +473,7 @@ def _build_model_arrays(pack_dir, model_dir, cache_dir):
             "name": o.get("name") or ("object%d" % oi),
             "material": material,
             "tex": tex,
+            "profiles": profiles.get(material,{}),
             "vcount": nv,
             "icount": len(idx),
             "pos": off_pos,
@@ -486,7 +515,7 @@ def _model_cache_key(pack_dir, model_dir, extra):
     if folder and os.path.isdir(folder):
         try:
             for f in sorted(os.listdir(folder)):
-                if f.lower().endswith((".numdlb", ".numshb", ".nusktb")):
+                if f.lower().endswith((".numdlb", ".numshb", ".nusktb", ".numatb")):
                     parts.append(_stat_key(os.path.join(folder, f)))
         except Exception:
             pass

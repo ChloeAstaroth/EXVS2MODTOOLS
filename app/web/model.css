@@ -1,0 +1,137 @@
+body:has(#modelDesk) .topbar { display:flex;justify-content:space-between;padding:8px 16px;gap:12px;flex-wrap:wrap }
+body:has(#modelDesk) .brand { font-size:19px;letter-spacing:2px }
+body:has(#modelDesk) .brand-sub { display:none }
+body:has(#modelDesk) .ws-chip { max-width:16vw }
+body:has(#modelDesk) .index-btn { font-size:14px;white-space:nowrap;padding:9px 12px }
+body:has(#modelDesk) .tabs { padding:0;gap:6vw }
+body:has(#modelDesk) .tab { font-size:16px;letter-spacing:1px }
+body:has(#modelDesk) .fab-dock { bottom:6px;transform:scale(.78);transform-origin:right bottom }
+#main:has(#modelDesk) { max-width:none; padding:8px 16px 64px }
+#modelDesk { font-size:13px; --edge:1px solid #2b3145; --surface:#111521 }
+#modelDesk small { color:#98a4bd;font:11px var(--mono) }
+.md-bar,.md-actions,.sh-meta,#mdOps { display:flex;align-items:center;gap:9px;flex-wrap:wrap }
+.md-bar { padding:9px 12px;background:var(--surface);border-bottom:var(--edge) }
+.md-actions,#mdFBX,.sh-meta button { margin-left:auto }
+.md-layout { display:grid;grid-template-rows:minmax(0,1fr);grid-template-columns:clamp(285px,24vw,545px) minmax(0,1fr) clamp(228px,19vw,430px);height:max(520px,calc(100dvh - 232px));border:var(--edge);background:#0d111c }
+.md-layout aside,.md-layout section { min-width:0;display:flex;flex-direction:column }
+.md-layout aside:first-child { border-right:var(--edge) }
+.md-layout nav { display:flex;border-bottom:var(--edge) }
+.md-layout button:not(.btn) { background:transparent;color:#cbd4eb;border:none;font-size:12px }
+.md-layout nav button { flex:1;padding:13px 0 }
+.md-layout button:not(.btn):hover, .md-layout button.active:not(.btn) { color:white;background:#222c49;box-shadow:inset 3px 0 #8992ff }
+.md-layout nav button.active:not(.btn) { box-shadow:inset 0 -2px #8992ff }
+#mdSearch,.model-dialog input[type=text],.model-dialog select { background:#0a0e17;border:1px solid #313b50;color:var(--text);border-radius:6px;padding:8px;min-width:0;font-size:12px }
+#mdSearch { margin:12px }
+#mdTree,.md-info { overflow:auto;scrollbar-width:thin;scrollbar-color:#394461 transparent }
+#mdTree { flex:1;min-height:0 }
+#modelDesk.txMode #mdShelf { display:none }
+#txBar:not([hidden]) { display:flex;align-items:center;padding:0 10px 10px;gap:5px;border-bottom:var(--edge) }
+#txBar .btn { padding:6px 8px;font-size:11px }
+#txCount { margin-right:auto;color:#a5b2d0;font:11px var(--mono) }
+.txRow { display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:3px 8px;align-items:center;padding:8px 6px;border-bottom:var(--edge) }
+.txRow.active { background:#1b253f;box-shadow:inset 3px 0 var(--blue-2) }
+.txRow .txThumb { grid-row:1/3;padding:0 }
+.txThumb img,#txPreview { display:block;width:44px;height:44px;object-fit:contain;border:1px solid #343d57;border-radius:5px;background:repeating-conic-gradient(#242a3a 0 25%,#191e2b 0 50%) 0/14px 14px }
+.txRow .txName { text-align:left;padding:2px 0;min-width:0 }
+.txName b,.txName small { display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden }
+.txName small { margin-top:4px;font-size:10px!important }
+.txRow .txRef { background:#1a2338;padding:3px 5px;border-radius:4px;align-self:start }
+.txRow>div { grid-column:2/4;text-align:right }
+.txRow>div button { padding:3px 6px;border-radius:4px }
+.txRow>div button[data-act=swap] { color:#ff9aa5 }
+.txDialog label { display:block;margin-top:14px }
+.txDialog label>* { display:block;width:100%;margin-top:6px }
+#txPreview { width:100%;height:155px;margin:12px 0 }
+.mi-content { max-height:61vh;overflow:auto;padding-right:12px }
+.mi-content h4 { background:#181e30;padding:10px 12px;margin:14px 0;font-size:13px }
+.mi-line:not([hidden]) { display:flex;gap:12px;align-items:center;margin:10px 0 }
+.mi-line .btn,.mi-line small,.mi-line label { flex-shrink:0 }
+.mi-line label { flex:1 }
+.mi-line select,.mi-line input[type=text] { min-width:0;flex:1 }
+.mi-line small { font:12px var(--mono);color:var(--muted) }
+#mdShelf { position:relative;height:38%;min-height:185px;border-top:2px solid #343c5a;display:flex;flex-direction:column }
+#mdShelf .md-bar { padding:8px;gap:5px;font-size:12px }
+#mdAdd { margin-left:auto }
+#mdShelf .btn { font-size:11px;padding:6px }
+#mdMenu { position:absolute;right:6px;bottom:calc(100% - 39px);padding:6px;background:#1a2033;border:1px solid #3d4869;box-shadow:0 12px 25px #05060aaa;border-radius:9px;z-index:4 }
+#mdMenu button { text-align:left;display:block;padding:10px;width:100% }
+#mdMenu small { display:block;margin-top:4px }
+#mdModelRows,#mdParts { overflow:auto;scrollbar-width:thin;scrollbar-color:#3b4767 transparent }
+.md-model-row,.md-collection-row:not([hidden]) { display:flex;align-items:center;gap:3px;border-bottom:1px solid var(--line);padding:3px 6px }
+.md-model-row.chosen,.md-collection-row.chosen { background:#1b253f;box-shadow:inset 3px 0 var(--blue-2) }
+.md-model-row>div { display:flex;flex:none;gap:2px }
+.mi-grid:not([hidden]) { display:grid;grid-template-columns:22px 1fr 72px 1fr minmax(116px,.55fr) 25px;gap:10px;align-items:center;margin:8px 0 }
+.mi-grid>b,.mi-grid>small { color:var(--muted);font-size:12px }
+.mi-grid input,.mi-grid select { min-width:0;width:100% }
+.mi-grid button { color:#ff8896;background:none;border:none;cursor:pointer;font-size:18px }
+.mi-grid select:disabled { opacity:.45 }
+.mi-grid:has(input[type=checkbox]:not(:checked)) { opacity:.55 }
+.md-model-row button { padding:5px 4px;min-width:0 }
+.md-model-row>div button:not(.btn) { font-size:12px }
+.md-name,.md-collection-row button:last-child { text-align:left;flex:1;min-width:0 }
+#mdShelf b,#mdShelf .md-name small,#mdParts b,#mdParts small { display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden }
+#mdShelf .md-name small,#mdParts small { margin-top:4px;font-size:10px }
+#mdShelf .md-name small { direction:ltr }
+#mdShelf .md-model-row>div button:last-child { color:#ff8896;font-size:12px }
+#mdShelf .md-model-row>div button { min-width:34px }
+#mdShelf .md-model-row>div button:hover { border-radius:4px;background:#364570 }
+#mdParts { max-height:222px }
+#mdParts button { width:auto;padding:6px 2px }
+#mdParts button:last-child { text-align:left }
+#mdParts b { direction:rtl }
+#mdParts button:first-child { flex:0 0 23px; text-align:center }
+#mdParts .failed { color:var(--red);border:1px solid var(--red) }
+.md-collection-row.off,.md-model-row.off { opacity:.55 }
+#modelDesk :not(.off).md-collection-row .slash,.md-model-row:not(.off) .slash { display:none }
+.md-range { display:flex;gap:6px;align-items:center;margin:8px 0;font-size:11px }
+.md-range button:first-of-type { margin-left:auto }
+.md-range button:not(.btn) { border:1px solid #343e5d;border-radius:5px;padding:5px;font-size:11px }
+#mdFilter,#mdStyle,#mdProfile { margin:6px 0;background:#0a0d16;color:var(--text);width:100%;padding:8px;border:1px solid #313b50;border-radius:6px }
+#mdTree { padding:0 6px 16px;user-select:none }
+#mdTree details { margin-left:10px }
+#mdTree summary,#mdParts button,.md-item span { overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left }
+#mdTree summary { cursor:pointer;color:#e0e5f9;padding:8px 2px;font-weight:600 }
+#mdTree summary:hover { color:#9eabff }
+.md-item { display:flex;align-items:center;width:100%;padding:7px 5px 7px 12px;gap:6px }
+.md-item span { flex:1;direction:rtl }
+.md-item small { background:#1c2234;padding:2px 4px;border-radius:4px }
+.md-item[title$=".numatb"] small { color:#70dabe!important }
+.md-stage { flex:1;min-height:0;position:relative }
+.md-stage canvas,#mdImage { position:absolute;inset:0;width:100%;height:100% }
+#mdImage { background:repeating-conic-gradient(#212537 0 25%,#141727 0 50%) 0/26px 26px }
+#mdImage img { width:100%;height:100%;object-fit:contain }
+#mdStatus { padding:11px 14px;color:#bdc9e6;font:12px var(--mono);overflow-wrap:anywhere }
+.md-info { padding:14px;border-left:var(--edge);display:block!important;overflow-wrap:anywhere }
+.md-info h4 { margin:18px 0 10px;padding-bottom:8px;border-bottom:var(--edge) }
+.md-info h4:first-child { margin-top:0 }
+.md-stats { display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:12px 0 }
+.md-stats div { background:#171e2e;border:var(--edge);border-radius:6px;color:#a7b3ce;padding:8px;font-size:11px }
+.md-stats b { display:block;color:white;font-size:16px;margin-top:3px }
+#mdShell { width:100%;padding:8px }
+#mdFile { color:#b4c0dd;font:12px/1.5 var(--mono);margin-bottom:12px }
+.modal.wide.model-dialog { width:min(1160px,96vw);padding:22px }
+.sh-meta input[type=text] { width:90px }
+.sh-list { max-height:55vh;overflow:auto;margin-top:14px }
+.sh-grid { display:grid;grid-template-columns:32px minmax(245px,1fr) 119px 118px 85px 60px;align-items:center;gap:9px;padding:6px 0;border-bottom:1px solid var(--line);min-width:720px;font-size:12px }
+.sh-head { position:sticky;top:0;background:#191e31;color:#bdc8e6;padding:12px 0 }
+#miMaterials .mat-layout { grid-template-columns:235px minmax(0,1fr);padding:12px;border:1px solid var(--line);border-radius:8px }
+#miMaterials .mat-layout>div { min-width:0 }
+#miMaterials .mat-layout label input,#miFilter { display:block;width:100%;margin-top:6px }
+#miSlots { max-height:310px;overflow:auto;margin-top:8px;border:1px solid var(--line);border-radius:6px }
+#miSlots button { cursor:pointer;padding:8px 10px;font-size:12px }
+#miSlots button:hover { background:#26324e }
+#miRemove { color:#ff8896 }
+#miParams { max-height:345px;overflow:auto;padding-right:8px;font-size:12px }
+.mat-layout { display:grid;grid-template-columns:205px minmax(0,1fr);gap:18px }
+.mat-list button { display:block;width:100%;text-align:left;color:#c8d3ed;background:transparent;border:0;border-bottom:1px solid var(--line);padding:12px;overflow-wrap:anywhere }
+.mat-list button.active { background:#202944;border-left:3px solid #889aff }
+.mat-list small,.model-dialog .mat-row small { display:block;color:#9ba9c4;margin-top:4px }
+.model-dialog .mat-row { grid-template-columns:190px minmax(0,1fr) }
+.model-dialog .mat-row div { overflow-wrap:anywhere }
+.mat-list { overflow:auto;max-height:56vh }
+@media(max-width:1050px){
+ .md-layout { grid-template-columns:265px minmax(0,1fr);height:auto;grid-template-rows:560px auto }
+ .md-info { grid-column:1/-1;max-height:330px }
+ .md-stats { grid-template-columns:repeat(4,1fr) }
+ .mat-layout { grid-template-columns:150px minmax(0,1fr) }
+}
